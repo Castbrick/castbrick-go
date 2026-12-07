@@ -1,14 +1,17 @@
 package castbrick
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // PagedResult is a generic paginated response.
 type PagedResult[T any] struct {
-	Items          []T  `json:"items"`
-	TotalCount     int  `json:"totalCount"`
-	PageNumber     int  `json:"pageNumber"`
-	TotalPages     int  `json:"totalPages"`
-	HasNextPage    bool `json:"hasNextPage"`
+	Items           []T  `json:"items"`
+	TotalCount      int  `json:"totalCount"`
+	PageNumber      int  `json:"pageNumber"`
+	TotalPages      int  `json:"totalPages"`
+	HasNextPage     bool `json:"hasNextPage"`
 	HasPreviousPage bool `json:"hasPreviousPage"`
 }
 
@@ -23,19 +26,21 @@ type SendSmsResponse struct {
 }
 
 type SmsMessage struct {
-	ID            string     `json:"id"`
-	ContactName   *string    `json:"contactName,omitempty"`
-	RecipientPhone string    `json:"recipientPhone"`
-	Message       string     `json:"message"`
-	CampaignName  *string    `json:"campaignName,omitempty"`
-	CampaignID    *string    `json:"campaignId,omitempty"`
-	SenderID      *string    `json:"senderId,omitempty"`
-	Status        string     `json:"status"`
-	ErrorMessage  *string    `json:"errorMessage,omitempty"`
-	RetryCount    int        `json:"retryCount"`
-	ScheduledAt   *time.Time `json:"scheduledAt,omitempty"`
-	SentAt        *time.Time `json:"sentAt,omitempty"`
-	DeliveredAt   *time.Time `json:"deliveredAt,omitempty"`
+	ID             string     `json:"id"`
+	ContactName    *string    `json:"contactName,omitempty"`
+	RecipientPhone string     `json:"recipientPhone"`
+	Message        string     `json:"message"`
+	CampaignName   *string    `json:"campaignName,omitempty"`
+	CampaignID     *string    `json:"campaignId,omitempty"`
+	SenderID       *string    `json:"senderId,omitempty"`
+	Status         string     `json:"status"`
+	ErrorMessage   *string    `json:"errorMessage,omitempty"`
+	RetryCount     int        `json:"retryCount"`
+	ScheduledAt    *time.Time `json:"scheduledAt,omitempty"`
+	SentAt         *time.Time `json:"sentAt,omitempty"`
+	DeliveredAt    *time.Time `json:"deliveredAt,omitempty"`
+	// PartnerClientID is set only when the message belongs to a partner client.
+	PartnerClientID *string `json:"partnerClientId,omitempty"`
 }
 
 // ── Contacts ─────────────────────────────────────────────────────────────────
@@ -100,6 +105,53 @@ type Webhook struct {
 	EventType string    `json:"eventType"`
 	IsActive  bool      `json:"isActive"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// WebhookEnvelope is the body CastBrick POSTs to webhook endpoints. Decode
+// Data into the payload type that matches Event (e.g. SmsWebhookPayload or
+// PartnerClientLimitReachedPayload).
+type WebhookEnvelope struct {
+	Event     string          `json:"event"`
+	Timestamp time.Time       `json:"timestamp"`
+	Data      json.RawMessage `json:"data"`
+}
+
+// Webhook event types introduced for partner accounts.
+const (
+	// WebhookEventPartnerClientLimitReached fires when a partner client hits its
+	// monthly SMS limit or runs out of allocated balance.
+	WebhookEventPartnerClientLimitReached = "PartnerClientLimitReached"
+)
+
+// Reasons carried by PartnerClientLimitReachedPayload.Reason.
+const (
+	PartnerLimitReasonMonthlyLimit        = "monthly_limit"
+	PartnerLimitReasonAllocationExhausted = "allocation_exhausted"
+)
+
+// PartnerClientLimitReachedPayload is the payload of the
+// PartnerClientLimitReached webhook event. Used and Limit are nil when
+// Reason is "allocation_exhausted". Period is "yyyy-MM".
+type PartnerClientLimitReachedPayload struct {
+	PartnerClientID string `json:"partnerClientId"`
+	Name            string `json:"name"`
+	Reason          string `json:"reason"`
+	Used            *int   `json:"used,omitempty"`
+	Limit           *int   `json:"limit,omitempty"`
+	Period          string `json:"period"`
+}
+
+// SmsWebhookPayload is the payload of the SMS webhook events (sent, delivered,
+// failed). Only the fields relevant to the event are present.
+// PartnerClientID is present only when the message belongs to a partner client.
+type SmsWebhookPayload struct {
+	MessageID       string     `json:"messageId"`
+	To              string     `json:"to"`
+	SentAt          *time.Time `json:"sentAt,omitempty"`
+	DeliveredAt     *time.Time `json:"deliveredAt,omitempty"`
+	Error           *string    `json:"error,omitempty"`
+	Status          *string    `json:"status,omitempty"`
+	PartnerClientID *string    `json:"partnerClientId,omitempty"`
 }
 
 type CreateWebhookRequest struct {

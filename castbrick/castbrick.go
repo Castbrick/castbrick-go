@@ -21,6 +21,8 @@ type CastBrick struct {
 	Segments   *SegmentsResource
 	Templates  *TemplatesResource
 	Webhooks   *WebhooksResource
+	// Partner manages the clients of a partner (reseller) account.
+	Partner *PartnerResource
 }
 
 // New creates a CastBrick client with the default HTTP client.
@@ -39,5 +41,6 @@ func NewWithOptions(apiKey, baseURL string, httpClient *http.Client) *CastBrick 
 		Segments:   &SegmentsResource{c: c},
 		Templates:  &TemplatesResource{c: c},
 		Webhooks:   &WebhooksResource{c: c},
+		Partner:    &PartnerResource{c: c},
 	}
 }

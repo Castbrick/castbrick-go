@@ -124,6 +124,85 @@ err = cb.Webhooks.Create(ctx, castbrick.CreateWebhookOptions{
 })
 ```
 
+## Partner accounts (resellers)
+
+Partner accounts manage their own clients: monthly limits, allocated SMS balance,
+client API keys, sender IDs, a read-only client portal and monthly statements.
+Use a session or a **Full** API key that is not sandbox and not linked to a client.
+
+```go
+// Report for the current month (or pass From/To)
+report, err := cb.Partner.ListClients(ctx, castbrick.ListPartnerClientsOptions{Search: "loja"})
+
+// Create / update / delete
+limit := 1000
+id, err := cb.Partner.CreateClient(ctx, castbrick.SavePartnerClientRequest{
+    Name:            "Loja A",
+    MonthlySmsLimit: &limit, // nil = no limit
+})
+price := 12.5
+err = cb.Partner.UpdateClient(ctx, id, castbrick.SavePartnerClientRequest{
+    Name:              "Loja A",
+    MonthlySmsLimit:   &limit,
+    ResalePricePerSms: &price, // nil keeps the current value; ClearResalePrice: true removes it
+})
+detail, err := cb.Partner.GetClient(ctx, id, 6) // last 6 months
+err = cb.Partner.DeleteClient(ctx, id)
+
+// Pause / resume all sends of a client
+err = cb.Partner.SuspendClient(ctx, id, "Pagamento em atraso")
+err = cb.Partner.ResumeClient(ctx, id)
+
+// Allocated balance (negative amount removes SMS)
+balance, err := cb.Partner.Allocate(ctx, id, 500, "Pack dezembro")
+
+// SMS-only API key for the client (Key is shown only once)
+key, err := cb.Partner.CreateClientKey(ctx, id, "Integração")
+err = cb.Partner.RevokeClientKey(ctx, id, key.ID)
+
+// Link existing keys / senders to a client ("" unlinks)
+err = cb.Partner.AssignKey(ctx, "key-id", id)
+err = cb.Partner.AssignSender(ctx, "sender-id", id)
+
+// Read-only client portal (GET /public/partner-portal/{token})
+token, err := cb.Partner.EnablePortal(ctx, id)
+err = cb.Partner.DisablePortal(ctx, id)
+
+// Monthly statement
+stmt, err := cb.Partner.GetStatement(ctx, id, "2026-11")
+html, err := cb.Partner.GetStatementFile(ctx, id, "2026-11", "html") // or "xlsx"
+xlsx, err := cb.Partner.ExportClients(ctx, castbrick.ListPartnerClientsOptions{})
+
+// Import clients from CSV (header: name;contactName;email;phone;limit;notes — "," or ";")
+f, _ := os.Open("clientes.csv")
+defer f.Close()
+res, err := cb.Partner.ImportClients(ctx, "clientes.csv", f)
+fmt.Println(res.Created, res.Skipped, res.Errors)
+
+// SMS sent by one client
+page, err := cb.SMS.List(ctx, castbrick.ListSmsOptions{PartnerClientID: id})
+```
+
+### Partner webhooks
+
+```go
+var env castbrick.WebhookEnvelope
+_ = json.Unmarshal(body, &env)
+switch env.Event {
+case castbrick.WebhookEventPartnerClientLimitReached:
+    var p castbrick.PartnerClientLimitReachedPayload
+    _ = json.Unmarshal(env.Data, &p)
+    // p.Reason: castbrick.PartnerLimitReasonMonthlyLimit | castbrick.PartnerLimitReasonAllocationExhausted
+case "SmsDelivered", "SmsSent", "SmsFailed":
+    var p castbrick.SmsWebhookPayload
+    _ = json.Unmarshal(env.Data, &p)
+    // p.PartnerClientID is non-nil only for messages of a partner client
+}
+```
+
+Sends with a key linked to a client may fail with `PartnerClient.Suspended`,
+`PartnerClient.MonthlyLimitReached` or `PartnerClient.InsufficientBalance` (returned as `*castbrick.APIError`).
+
 ## Error handling
 
 ```go

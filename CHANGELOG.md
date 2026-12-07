@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 — 2026-12-07
+
+Additive release — no breaking changes. Existing code compiles unchanged.
+
+### New Features
+- **Partner API (`PartnerResource`, `cb.Partner`)** — manage the clients of a partner (reseller) account:
+  `ListClients`, `ExportClients` (xlsx), `GetClient`, `CreateClient`, `UpdateClient`, `DeleteClient`,
+  `SuspendClient`, `ResumeClient`, `Allocate`, `CreateClientKey`, `RevokeClientKey`, `EnablePortal`,
+  `DisablePortal`, `GetStatement` (JSON), `GetStatementFile` (xlsx/html), `ImportClients` (CSV upload),
+  `AssignKey`, `AssignSender`.
+- New types: `PartnerClient`, `PartnerClientsReport`, `PartnerClientDetail`, `SavePartnerClientRequest`,
+  `PartnerClientStatement`, `PartnerClientImportResult`, `CreatedPartnerClientKey` and related.
+- **`ListSmsOptions.PartnerClientID`** — filter `SMS.List` by partner client.
+- **`SmsMessage.PartnerClientID`** — optional (`*string`, omitempty).
+- **Webhooks** — `WebhookEnvelope`, `SmsWebhookPayload` (optional `PartnerClientID`, present only for partner-client messages),
+  `PartnerClientLimitReachedPayload`, constant `WebhookEventPartnerClientLimitReached` and reason constants
+  `PartnerLimitReasonMonthlyLimit` / `PartnerLimitReasonAllocationExhausted`.
+
+### Notes
+- Partner routes require a session or a Full, non-sandbox API key not linked to a client (otherwise 403 `Partner.ApiKeyNotAllowed`).
+- Send/verify may now return `PartnerClient.Suspended`, `PartnerClient.MonthlyLimitReached` or `PartnerClient.InsufficientBalance` (as `*APIError`) for keys linked to a partner client.
+
+---
+
 ## 0.2.0 — 2026-07-18
 
 ### New Features

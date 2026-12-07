@@ -29,6 +29,8 @@ type ListSmsOptions struct {
 	Phone    string
 	From     *time.Time
 	To       *time.Time
+	// PartnerClientID filters messages sent by a partner client (partner accounts only).
+	PartnerClientID string
 }
 
 func (r *SmsResource) Send(ctx context.Context, opts SendSmsOptions) (*SendSmsResponse, error) {
@@ -75,6 +77,9 @@ func (r *SmsResource) List(ctx context.Context, opts ListSmsOptions) (*PagedResu
 	}
 	if opts.To != nil {
 		path += "&to=" + url.QueryEscape(opts.To.UTC().Format(time.RFC3339))
+	}
+	if opts.PartnerClientID != "" {
+		path += "&partnerClientId=" + url.QueryEscape(opts.PartnerClientID)
 	}
 
 	var out PagedResult[SmsMessage]

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 )
 
@@ -109,4 +110,49 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("castbrick: API error %d: %s", e.StatusCode, e.Body)
+}
+
+// doRaw executes req and returns the raw response body (for file downloads
+// such as xlsx/html exports). Non-2xx responses are returned as *APIError.
+func (c *Client) doRaw(req *http.Request) ([]byte, error) {
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &APIError{StatusCode: resp.StatusCode, Body: string(respBody)}
+	}
+	return respBody, nil
+}
+
+// postMultipartFile uploads a single file in the multipart form field
+// fieldName and decodes the JSON response into out.
+func (c *Client) postMultipartFile(ctx context.Context, path, fieldName, fileName string, file io.Reader, out any) error {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	part, err := w.CreateFormFile(fieldName, fileName)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(part, file); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+
+	req, err := c.newRequest(ctx, http.MethodPost, path, nil)
+	if err != nil {
+		return err
+	}
+	req.Body = io.NopCloser(&buf)
+	req.ContentLength = int64(buf.Len())
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return c.do(req, out)
 }
