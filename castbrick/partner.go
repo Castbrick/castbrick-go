@@ -251,7 +251,10 @@ func (r *PartnerResource) ExportClients(ctx context.Context, opts ListPartnerCli
 // GetClient returns the client detail with keys, senders, allocations and the
 // last months of usage. months <= 0 uses the server default (6).
 func (r *PartnerResource) GetClient(ctx context.Context, id string, months int) (*PartnerClientDetail, error) {
-	path := "/partner/clients/" + url.PathEscape(id)
+	path, err := pathf("/partner/clients/%s", id)
+	if err != nil {
+		return nil, err
+	}
 	if months > 0 {
 		path += "?months=" + strconv.Itoa(months)
 	}
@@ -275,12 +278,20 @@ func (r *PartnerResource) CreateClient(ctx context.Context, data SavePartnerClie
 
 // UpdateClient updates a client. See SavePartnerClientRequest for field semantics.
 func (r *PartnerResource) UpdateClient(ctx context.Context, id string, data SavePartnerClientRequest) error {
-	return r.c.put(ctx, "/partner/clients/"+url.PathEscape(id), data, nil)
+	path, err := pathf("/partner/clients/%s", id)
+	if err != nil {
+		return err
+	}
+	return r.c.put(ctx, path, data, nil)
 }
 
 // DeleteClient deletes a client. Its keys and senders stay in the account, unlinked.
 func (r *PartnerResource) DeleteClient(ctx context.Context, id string) error {
-	return r.c.delete(ctx, "/partner/clients/"+url.PathEscape(id))
+	path, err := pathf("/partner/clients/%s", id)
+	if err != nil {
+		return err
+	}
+	return r.c.delete(ctx, path)
 }
 
 // SuspendClient pauses every send of the client without revoking its keys.
@@ -290,12 +301,20 @@ func (r *PartnerResource) SuspendClient(ctx context.Context, id, reason string) 
 	if reason != "" {
 		body["reason"] = reason
 	}
-	return r.c.post(ctx, "/partner/clients/"+url.PathEscape(id)+"/suspend", body, nil)
+	path, err := pathf("/partner/clients/%s/suspend", id)
+	if err != nil {
+		return err
+	}
+	return r.c.post(ctx, path, body, nil)
 }
 
 // ResumeClient resumes the sends of a suspended client.
 func (r *PartnerResource) ResumeClient(ctx context.Context, id string) error {
-	return r.c.post(ctx, "/partner/clients/"+url.PathEscape(id)+"/resume", map[string]any{}, nil)
+	path, err := pathf("/partner/clients/%s/resume", id)
+	if err != nil {
+		return err
+	}
+	return r.c.post(ctx, path, map[string]any{}, nil)
 }
 
 // Allocate gives (positive amount) or removes (negative amount) SMS from the
@@ -308,7 +327,11 @@ func (r *PartnerResource) Allocate(ctx context.Context, id string, amount int, n
 	var out struct {
 		Balance int `json:"balance"`
 	}
-	if err := r.c.post(ctx, "/partner/clients/"+url.PathEscape(id)+"/allocations", body, &out); err != nil {
+	path, err := pathf("/partner/clients/%s/allocations", id)
+	if err != nil {
+		return 0, err
+	}
+	if err := r.c.post(ctx, path, body, &out); err != nil {
 		return 0, err
 	}
 	return out.Balance, nil
@@ -322,7 +345,11 @@ func (r *PartnerResource) CreateClientKey(ctx context.Context, clientID, name st
 		body["name"] = name
 	}
 	var out CreatedPartnerClientKey
-	if err := r.c.post(ctx, "/partner/clients/"+url.PathEscape(clientID)+"/keys", body, &out); err != nil {
+	path, err := pathf("/partner/clients/%s/keys", clientID)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.c.post(ctx, path, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -330,7 +357,11 @@ func (r *PartnerResource) CreateClientKey(ctx context.Context, clientID, name st
 
 // RevokeClientKey revokes an API key of the client.
 func (r *PartnerResource) RevokeClientKey(ctx context.Context, clientID, keyID string) error {
-	return r.c.delete(ctx, "/partner/clients/"+url.PathEscape(clientID)+"/keys/"+url.PathEscape(keyID))
+	path, err := pathf("/partner/clients/%s/keys/%s", clientID, keyID)
+	if err != nil {
+		return err
+	}
+	return r.c.delete(ctx, path)
 }
 
 // EnablePortal creates (or renews) the read-only portal link of the client and
@@ -340,7 +371,11 @@ func (r *PartnerResource) EnablePortal(ctx context.Context, clientID string) (st
 	var out struct {
 		Token string `json:"token"`
 	}
-	if err := r.c.post(ctx, "/partner/clients/"+url.PathEscape(clientID)+"/portal", map[string]any{}, &out); err != nil {
+	path, err := pathf("/partner/clients/%s/portal", clientID)
+	if err != nil {
+		return "", err
+	}
+	if err := r.c.post(ctx, path, map[string]any{}, &out); err != nil {
 		return "", err
 	}
 	return out.Token, nil
@@ -348,14 +383,22 @@ func (r *PartnerResource) EnablePortal(ctx context.Context, clientID string) (st
 
 // DisablePortal disables the client's portal link.
 func (r *PartnerResource) DisablePortal(ctx context.Context, clientID string) error {
-	return r.c.delete(ctx, "/partner/clients/"+url.PathEscape(clientID)+"/portal")
+	path, err := pathf("/partner/clients/%s/portal", clientID)
+	if err != nil {
+		return err
+	}
+	return r.c.delete(ctx, path)
 }
 
 // GetStatement returns the monthly statement of the client as JSON.
 // period is "yyyy-MM"; empty uses the server default (current month).
 func (r *PartnerResource) GetStatement(ctx context.Context, clientID, period string) (*PartnerClientStatement, error) {
+	path, err := statementPath(clientID, period, "")
+	if err != nil {
+		return nil, err
+	}
 	var out PartnerClientStatement
-	if err := r.c.get(ctx, statementPath(clientID, period, ""), &out); err != nil {
+	if err := r.c.get(ctx, path, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -367,7 +410,11 @@ func (r *PartnerResource) GetStatementFile(ctx context.Context, clientID, period
 	if format != "xlsx" && format != "html" {
 		return nil, fmt.Errorf("castbrick: unsupported statement format %q (use \"xlsx\" or \"html\")", format)
 	}
-	req, err := r.c.newRequest(ctx, http.MethodGet, statementPath(clientID, period, format), nil)
+	path, err := statementPath(clientID, period, format)
+	if err != nil {
+		return nil, err
+	}
+	req, err := r.c.newRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +422,7 @@ func (r *PartnerResource) GetStatementFile(ctx context.Context, clientID, period
 	return r.c.doRaw(req)
 }
 
-func statementPath(clientID, period, format string) string {
+func statementPath(clientID, period, format string) (string, error) {
 	q := url.Values{}
 	if period != "" {
 		q.Set("period", period)
@@ -383,11 +430,14 @@ func statementPath(clientID, period, format string) string {
 	if format != "" {
 		q.Set("format", format)
 	}
-	path := "/partner/clients/" + url.PathEscape(clientID) + "/statement"
+	path, err := pathf("/partner/clients/%s/statement", clientID)
+	if err != nil {
+		return "", err
+	}
 	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}
-	return path
+	return path, nil
 }
 
 // ImportClients imports clients from a CSV file (max 2 MB). The header must
@@ -409,12 +459,20 @@ func (r *PartnerResource) ImportClients(ctx context.Context, fileName string, cs
 
 // AssignKey links an existing API key to a client. An empty clientID unlinks it.
 func (r *PartnerResource) AssignKey(ctx context.Context, keyID, clientID string) error {
-	return r.c.put(ctx, "/partner/keys/"+url.PathEscape(keyID)+"/client", assignBody(clientID), nil)
+	path, err := pathf("/partner/keys/%s/client", keyID)
+	if err != nil {
+		return err
+	}
+	return r.c.put(ctx, path, assignBody(clientID), nil)
 }
 
 // AssignSender links an existing sender ID to a client. An empty clientID unlinks it.
 func (r *PartnerResource) AssignSender(ctx context.Context, senderID, clientID string) error {
-	return r.c.put(ctx, "/partner/senders/"+url.PathEscape(senderID)+"/client", assignBody(clientID), nil)
+	path, err := pathf("/partner/senders/%s/client", senderID)
+	if err != nil {
+		return err
+	}
+	return r.c.put(ctx, path, assignBody(clientID), nil)
 }
 
 func assignBody(clientID string) map[string]any {

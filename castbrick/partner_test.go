@@ -3,6 +3,7 @@ package castbrick_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -306,5 +307,31 @@ func TestWebhook_PartnerPayloads(t *testing.T) {
 	_ = json.Unmarshal([]byte(`{"messageId":"m1","to":"+244923000000"}`), &sms)
 	if sms.PartnerClientID != nil {
 		t.Errorf("expected nil partnerClientId for non-partner payload")
+	}
+}
+
+func TestPartner_RejectsUnsafeIDs(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
+	defer srv.Close()
+	cb := castbrick.NewWithOptions("test_api_key", srv.URL+"/v1", nil)
+	ctx := context.Background()
+
+	for _, id := range []string{"", "../webhooks/abc", "abc?status=all", "a/b"} {
+		if _, err := cb.Partner.GetClient(ctx, id, 0); !errors.Is(err, castbrick.ErrInvalidID) {
+			t.Fatalf("GetClient(%q): want ErrInvalidID, got %v", id, err)
+		}
+		if err := cb.Partner.SuspendClient(ctx, id, ""); !errors.Is(err, castbrick.ErrInvalidID) {
+			t.Fatalf("SuspendClient(%q): want ErrInvalidID, got %v", id, err)
+		}
+		if _, err := cb.Partner.GetStatementFile(ctx, id, "", "xlsx"); !errors.Is(err, castbrick.ErrInvalidID) {
+			t.Fatalf("GetStatementFile(%q): want ErrInvalidID, got %v", id, err)
+		}
+		if err := cb.Partner.RevokeClientKey(ctx, "c1", id); !errors.Is(err, castbrick.ErrInvalidID) {
+			t.Fatalf("RevokeClientKey(%q): want ErrInvalidID, got %v", id, err)
+		}
+	}
+	if called {
+		t.Fatal("no request should reach the server for an invalid ID")
 	}
 }
