@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.0 — 2026-12-10
+
+Additive release — no public signatures changed.
+
+### New Features
+- **Live interactions (`LiveResource`, `cb.Live`)** — polls, votes, word clouds, audience Q&A and quizzes:
+  `ListSessions`, `CreateSession`, `GetSession`, `UpdateSession`, `DeleteSession`, `StartSession`,
+  `EndSession`, `GetResults`, `CreateActivity`, `UpdateActivity`, `DeleteActivity`, `OpenActivity`,
+  `CloseActivity`, `ApproveResponse`, `RejectResponse`, `SetWordHidden`.
+- New types: `LiveSession`, `LiveSessionListItem`, `LiveActivity`, `LiveOption`, `SaveLiveSessionRequest`,
+  `SaveLiveActivityRequest`, `LiveOptionInput`, `LiveSessionResults`, `LiveActivityResults`,
+  `LiveOptionResult`, `LiveWordResult`, `LiveTextResult`, `LiveLeaderboardEntry`, `ListLiveSessionsOptions`
+  and activity type constants `LiveActivityPoll`, `LiveActivityVote`, `LiveActivityWordCloud`,
+  `LiveActivityQnA`, `LiveActivityQuiz`.
+- **Webhooks** — constants `WebhookEventLiveSessionStarted`, `WebhookEventLiveSessionEnded`,
+  `WebhookEventLiveActivityClosed` and payloads `LiveSessionStartedPayload`, `LiveActivityClosedPayload`,
+  `LiveSessionEndedPayload`.
+
+### Notes
+- `/live` routes need an API key with full permission (SMS-only keys get 403). IDs go through the same
+  validation/escaping as every other resource.
+
+---
+
 ## 0.4.0 — 2026-12-08
 
 Partner API (additive — no public signatures changed) plus the 0.3.1 fixes and security hardening below,

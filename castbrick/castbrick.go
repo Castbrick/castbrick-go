@@ -23,6 +23,8 @@ type CastBrick struct {
 	Webhooks   *WebhooksResource
 	// Partner manages the clients of a partner (reseller) account.
 	Partner *PartnerResource
+	// Live manages live interactions: polls, votes, word clouds, audience Q&A and quizzes.
+	Live *LiveResource
 }
 
 // New creates a CastBrick client with the default HTTP client.
@@ -53,5 +55,6 @@ func NewWithOptions(apiKey, baseURL string, httpClient *http.Client) *CastBrick 
 		Templates:  &TemplatesResource{c: c},
 		Webhooks:   &WebhooksResource{c: c},
 		Partner:    &PartnerResource{c: c},
+		Live:       &LiveResource{c: c},
 	}
 }

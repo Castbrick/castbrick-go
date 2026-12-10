@@ -203,6 +203,49 @@ case "SmsDelivered", "SmsSent", "SmsFailed":
 Sends with a key linked to a client may fail with `PartnerClient.Suspended`,
 `PartnerClient.MonthlyLimitReached` or `PartnerClient.InsufficientBalance` (returned as `*castbrick.APIError`).
 
+## Live interactions
+
+`cb.Live` runs live polls, votes, word clouds, audience Q&A and quizzes. Participants answer
+on the web (link or QR code) at `https://castbrick.co/e/{code}`; the presenter screen is
+`https://castbrick.co/present/{presenterToken}` — treat the presenter token like a secret.
+Needs an API key with full permission (SMS-only keys get `403`).
+
+```go
+id, err := cb.Live.CreateSession(ctx, castbrick.SaveLiveSessionRequest{Title: "Town hall"})
+session, err := cb.Live.GetSession(ctx, id) // session.Code, session.PresenterToken, session.Activities
+page, err := cb.Live.ListSessions(ctx, castbrick.ListLiveSessionsOptions{Page: 1, PageSize: 20, Search: "town"})
+
+pollID, err := cb.Live.CreateActivity(ctx, id, castbrick.SaveLiveActivityRequest{
+    Type:          castbrick.LiveActivityPoll,
+    Title:         "Which topic next?",
+    Options:       []castbrick.LiveOptionInput{{Label: "Pricing"}, {Label: "Roadmap"}, {Label: "Hiring"}},
+    AllowMultiple: true,
+    MaxChoices:    2,
+})
+quizID, err := cb.Live.CreateActivity(ctx, id, castbrick.SaveLiveActivityRequest{
+    Type:    castbrick.LiveActivityQuiz,
+    Title:   "Capital of Angola?",
+    Options: []castbrick.LiveOptionInput{{Label: "Luanda", IsCorrect: true}, {Label: "Benguela"}},
+})
+
+err = cb.Live.StartSession(ctx, id)
+err = cb.Live.OpenActivity(ctx, pollID) // one open activity at a time
+err = cb.Live.CloseActivity(ctx, pollID)
+
+results, err := cb.Live.GetResults(ctx, id) // options (count/percent), words, texts, Leaderboard
+
+// Moderation
+err = cb.Live.ApproveResponse(ctx, responseID)         // Q&A question → shown on screen
+err = cb.Live.RejectResponse(ctx, responseID)
+n, err := cb.Live.SetWordHidden(ctx, cloudID, "spam", true) // false shows it again
+
+err = cb.Live.EndSession(ctx, id) // closes the open activity; cannot be undone
+```
+
+Webhook events `WebhookEventLiveSessionStarted`, `WebhookEventLiveActivityClosed` and
+`WebhookEventLiveSessionEnded` (payloads `LiveSessionStartedPayload`, `LiveActivityClosedPayload`,
+`LiveSessionEndedPayload`) carry the session and its results. They are never sent per vote.
+
 ## Error handling
 
 ```go

@@ -123,6 +123,44 @@ const (
 	WebhookEventPartnerClientLimitReached = "PartnerClientLimitReached"
 )
 
+// Webhook event types of live interactions. They are never sent per vote.
+const (
+	// WebhookEventLiveSessionStarted fires when a session goes live (LiveSessionStartedPayload).
+	WebhookEventLiveSessionStarted = "LiveSessionStarted"
+	// WebhookEventLiveSessionEnded fires when a session ends, with a summary of
+	// its results (LiveSessionEndedPayload).
+	WebhookEventLiveSessionEnded = "LiveSessionEnded"
+	// WebhookEventLiveActivityClosed fires when an activity closes, with its
+	// final results (LiveActivityClosedPayload).
+	WebhookEventLiveActivityClosed = "LiveActivityClosed"
+)
+
+// LiveSessionStartedPayload is the payload of the LiveSessionStarted webhook event.
+type LiveSessionStartedPayload struct {
+	SessionID string     `json:"sessionId"`
+	Title     string     `json:"title"`
+	Code      string     `json:"code"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+}
+
+// LiveActivityClosedPayload is the payload of the LiveActivityClosed webhook event.
+type LiveActivityClosedPayload struct {
+	SessionID string               `json:"sessionId"`
+	Title     string               `json:"title"`
+	Code      string               `json:"code"`
+	Activity  *LiveActivityResults `json:"activity,omitempty"`
+}
+
+// LiveSessionEndedPayload is the payload of the LiveSessionEnded webhook event.
+type LiveSessionEndedPayload struct {
+	SessionID string             `json:"sessionId"`
+	Title     string             `json:"title"`
+	Code      string             `json:"code"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
+	EndedAt   *time.Time         `json:"endedAt,omitempty"`
+	Results   LiveSessionResults `json:"results"`
+}
+
 // Reasons carried by PartnerClientLimitReachedPayload.Reason.
 const (
 	PartnerLimitReasonMonthlyLimit        = "monthly_limit"
