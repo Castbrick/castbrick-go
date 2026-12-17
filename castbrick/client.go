@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
@@ -352,6 +353,54 @@ func (c *Client) postMultipartFile(ctx context.Context, path, fieldName, fileNam
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	part, err := w.CreateFormFile(fieldName, fileName)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(part, file); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+
+	req, err := c.newRequest(ctx, http.MethodPost, path, nil)
+	if err != nil {
+		return err
+	}
+	req.Body = io.NopCloser(&buf)
+	req.ContentLength = int64(buf.Len())
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return c.do(req, out)
+}
+
+// postMultipartFileTyped is like postMultipartFile but sets the Content-Type
+// of the file part (the API validates it for some uploads). Control
+// characters are rejected in the content type and replaced in the file name,
+// so neither can inject extra part headers.
+func (c *Client) postMultipartFileTyped(ctx context.Context, path, fieldName, fileName, contentType string, file io.Reader, out any) error {
+	for _, r := range contentType {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("castbrick: invalid content type %q", contentType)
+		}
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	safeName := strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return '_'
+		}
+		return r
+	}, fileName)
+	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	h := make(textproto.MIMEHeader)
+	h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`,
+		quote.Replace(fieldName), quote.Replace(safeName)))
+	h.Set("Content-Type", contentType)
+	part, err := w.CreatePart(h)
 	if err != nil {
 		return err
 	}

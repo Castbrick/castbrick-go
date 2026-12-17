@@ -161,6 +161,26 @@ type LiveSessionEndedPayload struct {
 	Results   LiveSessionResults `json:"results"`
 }
 
+// Webhook event types of Sender ID reviews.
+const (
+	// WebhookEventSenderApproved fires when a Sender ID request is approved (SenderReviewedPayload).
+	WebhookEventSenderApproved = "SenderApproved"
+	// WebhookEventSenderRejected fires when a Sender ID request is rejected (SenderReviewedPayload).
+	WebhookEventSenderRejected = "SenderRejected"
+)
+
+// SenderReviewedPayload is the payload of the SenderApproved and
+// SenderRejected webhook events. RejectionReason is set only on rejection;
+// PartnerClientID only when the Sender ID belongs to a partner client.
+type SenderReviewedPayload struct {
+	ID              string     `json:"id"`
+	SenderID        string     `json:"senderId"`
+	Status          string     `json:"status"`
+	RejectionReason *string    `json:"rejectionReason,omitempty"`
+	PartnerClientID *string    `json:"partnerClientId,omitempty"`
+	ReviewedAt      *time.Time `json:"reviewedAt,omitempty"`
+}
+
 // Reasons carried by PartnerClientLimitReachedPayload.Reason.
 const (
 	PartnerLimitReasonMonthlyLimit        = "monthly_limit"

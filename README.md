@@ -124,6 +124,52 @@ err = cb.Webhooks.Create(ctx, castbrick.CreateWebhookOptions{
 })
 ```
 
+## Sender IDs
+
+Request a Sender ID by API, follow its review and attach supporting documents.
+New (or renamed) Sender IDs start as `Pending` and can only send once approved.
+
+```go
+desc := "Notificações da Loja Sol"
+id, err := cb.Senders.Create(ctx, castbrick.CreateSenderParams{
+    SenderID:    "LOJASOL",
+    Description: &desc,
+    // PartnerClientID: &clientID, // partner accounts: request it for one of your clients
+})
+
+// Supporting documents: PDF, PNG or JPEG, up to 5 MB, max 5 per Sender ID.
+f, _ := os.Open("alvara.pdf")
+defer f.Close()
+doc, err := cb.Senders.UploadDocument(ctx, id, "alvara.pdf", "application/pdf", f) // "" infers from the extension
+docs, err := cb.Senders.ListDocuments(ctx, id)
+data, err := cb.Senders.DownloadDocument(ctx, doc.ID)
+err = cb.Senders.DeleteDocument(ctx, doc.ID)
+
+// Follow the review
+s, err := cb.Senders.Get(ctx, id)
+switch s.Status {
+case castbrick.SenderStatusApproved:
+case castbrick.SenderStatusRejected:
+    fmt.Println(*s.RejectionReason)
+}
+
+senders, err := cb.Senders.List(ctx)
+err = cb.Senders.Update(ctx, id, castbrick.UpdateSenderParams{SenderID: "LOJASOL", IsDefault: true}) // renaming goes back to Pending
+err = cb.Senders.Delete(ctx, id)
+```
+
+Validation errors (`Sender.Required`, `Sender.InvalidFormat`, `SenderIdAlreadyExists`) come back as a
+400 `*castbrick.APIError`; an unknown ID as 404 `Sender.NotFound`.
+
+Instead of polling, subscribe to the `SenderApproved` / `SenderRejected` webhook events:
+
+```go
+case castbrick.WebhookEventSenderApproved, castbrick.WebhookEventSenderRejected:
+    var p castbrick.SenderReviewedPayload
+    _ = json.Unmarshal(env.Data, &p)
+    // p.Status, p.RejectionReason (rejections), p.PartnerClientID (partner clients)
+```
+
 ## Partner accounts (resellers)
 
 Partner accounts manage their own clients: monthly limits, allocated SMS balance,

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0 — 2026-12-17
+
+Additive release — no public signatures changed.
+
+### New Features
+- **Sender IDs (`SendersResource`, `cb.Senders`)** — request and track SMS Sender IDs by API (for example a
+  reseller requesting one for a client): `List`, `Get`, `Create`, `Update`, `Delete`, `UploadDocument`,
+  `ListDocuments`, `DownloadDocument`, `DeleteDocument`.
+- New types: `Sender`, `CreateSenderParams` (optional `PartnerClientID`), `UpdateSenderParams`, `SenderDocument`
+  and status constants `SenderStatusPending`, `SenderStatusApproved`, `SenderStatusRejected`.
+- **Webhooks** — constants `WebhookEventSenderApproved`, `WebhookEventSenderRejected` and payload
+  `SenderReviewedPayload`.
+
+### Notes
+- `UploadDocument` sends the part `Content-Type` (the API accepts only PDF, PNG and JPEG); an empty content type
+  is inferred from the file extension. Control characters are rejected in the content type and replaced in the
+  file name. `Partner.AssignSender` is unchanged.
+
+---
+
 ## 0.5.0 — 2026-12-10
 
 Additive release — no public signatures changed.
